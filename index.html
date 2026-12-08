@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flashcard Jepang</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            jp: ['"Noto Sans JP"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    .perspective-1200 {
+      perspective: 1200px;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+    }
+
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#F7F7F5] text-slate-900 font-sans antialiased selection:bg-slate-900 selection:text-white">
+  <div class="mx-auto flex min-h-screen w-full max-w-2xl flex-col px-4 py-6 sm:px-6">
+    <!-- Top Bar Minimalis -->
+    <header class="mb-6 flex items-center justify-between">
+      <button
+        id="btn-home"
+        type="button"
+        class="inline-flex items-center gap-2 text-base font-bold tracking-tight text-slate-900 transition hover:opacity-75 focus:outline-none"
+      >
+        <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 font-jp text-sm font-bold text-white">
+          語
+        </span>
+        <span>Flashcard Jepang</span>
+      </button>
+
+      <div id="top-controls" class="hidden items-center gap-2">
+        <button
+          id="btn-direction-cycle"
+          type="button"
+          class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          title="Ubah arah belajar"
+        >
+          JP → ID
+        </button>
+        <button
+          id="btn-shuffle"
+          type="button"
+          class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+          title="Acak urutan kartu"
+        >
+          Acak
+        </button>
+        <button
+          id="btn-back-themes"
+          type="button"
+          class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+        >
+          Tema
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Ringkas -->
+    <div
+      id="toast"
+      role="status"
+      aria-live="polite"
+      class="pointer-events-none fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity duration-200"
+    ></div>
+
+    <!-- LAYAR 1: PILIH TEMA & ARAH BELAJAR -->
+    <main id="home-view" class="my-auto flex flex-col justify-center py-4">
+      <div class="mb-8 text-center">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          Pilih Tema
+        </h1>
+      </div>
+
+      <!-- Sakelar Arah Belajar -->
+      <div class="mb-6 flex justify-center">
+        <div
+          role="group"
+          aria-label="Arah Belajar"
+          class="inline-flex rounded-2xl border border-slate-200 bg-white p-1 shadow-sm"
+        >
+          <button
+            type="button"
+            data-dir="jp-id"
+            class="dir-pill rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition"
+          >
+            JP → ID
+          </button>
+          <button
+            type="button"
+            data-dir="id-jp"
+            class="dir-pill rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900"
+          >
+            ID → JP
+          </button>
+          <button
+            type="button"
+            data-dir="mix"
+            class="dir-pill rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900"
+          >
+            Acak
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Tombol Tema Utama -->
+      <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <button
+          type="button"
+          data-theme="hyougen"
+          class="theme-btn group flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-6 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-slate-900 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-slate-900"
+        >
+          <span class="font-jp text-2xl font-bold text-slate-900">表現</span>
+          <span class="mt-2 text-base font-bold text-slate-900">Hyougen</span>
+          <span id="count-hyougen" class="mt-1 text-xs font-medium text-slate-500">0 kartu</span>
+        </button>
+
+        <button
+          type="button"
+          data-theme="kata-kerja"
+          class="theme-btn group flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-6 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-slate-900 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-slate-900"
+        >
+          <span class="font-jp text-2xl font-bold text-slate-900">動詞</span>
+          <span class="mt-2 text-base font-bold text-slate-900">Kata Kerja</span>
+          <span id="count-kata-kerja" class="mt-1 text-xs font-medium text-slate-500">0 kartu</span>
+        </button>
+
+        <button
+          type="button"
+          data-theme="kata-sifat"
+          class="theme-btn group flex flex-col items-center justify-center rounded-3xl border border-slate-200/90 bg-white p-6 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-slate-900 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-slate-900"
+        >
+          <span class="font-jp text-2xl font-bold text-slate-900">形容詞</span>
+          <span class="mt-2 text-base font-bold text-slate-900">Kata Sifat</span>
+          <span id="count-kata-sifat" class="mt-1 text-xs font-medium text-slate-500">0 kartu</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- LAYAR 2: SESI FLASHCARD -->
+    <section id="study-view" class="hidden flex-1 flex-col justify-between">
+      <!-- Info Bar Ringkas -->
+      <div class="mb-4 flex items-center justify-between text-xs font-semibold text-slate-500">
+        <div class="flex items-center gap-2">
+          <span id="active-theme-name" class="text-slate-900">Hyougen</span>
+          <span>•</span>
+          <span id="mastered-badge" class="text-emerald-700">Hafal: 0</span>
+        </div>
+        <span id="progress-counter" class="tabular-nums text-slate-900">1 / 1</span>
+      </div>
+
+      <!-- Status Kosong Tema -->
+      <div
+        id="empty-theme-box"
+        class="my-auto hidden w-full flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm"
+      >
+        <p id="empty-theme-title" class="text-lg font-bold text-slate-900">Tema</p>
+        <p class="mt-1.5 text-sm text-slate-500">Belum ada kotoba untuk tema ini.</p>
+        <div class="mt-5 flex w-full max-w-xs flex-col gap-2.5 sm:flex-row">
+          <button
+            id="btn-switch-hyougen"
+            type="button"
+            class="flex-1 rounded-2xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+          >
+            Hyougen
+          </button>
+          <button
+            id="btn-switch-kk"
+            type="button"
+            class="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Kata Kerja
+          </button>
+        </div>
+      </div>
+
+      <!-- Kartu 3D -->
+      <div id="card-stage" class="my-auto flex w-full items-center justify-center py-2">
+        <div class="perspective-1200 h-[23rem] w-full sm:h-[24.5rem]">
+          <div id="flashcard" class="card-inner" role="button" tabindex="0" aria-label="Balik kartu flashcard">
+            <!-- SISI DEPAN -->
+            <div class="card-face flex flex-col items-center justify-between rounded-3xl border border-slate-200/90 bg-white p-6 text-center shadow-sm sm:p-8">
+              <div class="flex w-full items-center justify-between">
+                <span id="card-subtag" class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                  Hyougen
+                </span>
+                <span id="front-dir-tag" class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                  JP
+                </span>
+              </div>
+
+              <div class="my-auto flex flex-col items-center justify-center px-2">
+                <p id="front-text" class="font-jp text-3xl font-bold leading-snug text-slate-900 sm:text-5xl">
+                  ...
+                </p>
+              </div>
+
+              <p class="text-[11px] font-medium text-slate-400">
+                Ketuk kartu untuk melihat arti &amp; contoh kalimat
+              </p>
+            </div>
+
+            <!-- SISI BELAKANG -->
+            <div class="card-face card-back flex flex-col items-center justify-between rounded-3xl border border-slate-300 bg-white p-6 text-center shadow-sm sm:p-8">
+              <div class="flex w-full items-center justify-between">
+                <span id="back-subtag" class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                  Hyougen
+                </span>
+                <span id="back-dir-tag" class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                  ID
+                </span>
+              </div>
+
+              <div class="my-auto flex w-full flex-col items-center justify-center px-1">
+                <!-- Tampilan utama jawaban -->
+                <p id="back-main" class="font-jp text-2xl font-bold leading-snug text-slate-900 sm:text-3xl">
+                  ...
+                </p>
+
+                <!-- Bacaan Hiragana / Katakana (hanya muncul bila berbeda dengan tampilan utama) -->
+                <p id="back-reading" class="mt-1.5 hidden font-jp text-base font-medium text-slate-500 sm:text-lg">
+                  ...
+                </p>
+
+                <!-- Kotak Contoh Kalimat -->
+                <div class="mt-5 w-full rounded-2xl border border-slate-200/80 bg-[#F7F7F5] px-4 py-3 text-left">
+                  <p id="example-jp" class="font-jp text-sm font-semibold leading-relaxed text-slate-900 sm:text-base">
+                    ...
+                  </p>
+                  <p id="example-id" class="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                    ...
+                  </p>
+                </div>
+              </div>
+
+              <div class="h-1"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontrol Evaluasi (Ragu & Hafal) + Navigasi (Back & Next) -->
+      <div id="study-controls" class="mt-5 flex flex-col gap-2.5">
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="btn-ragu"
+            type="button"
+            class="flex items-center justify-center gap-1.5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3.5 text-sm font-bold text-amber-900 transition hover:bg-amber-100 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-amber-400"
+          >
+            <span>Ragu</span>
+            <span class="text-xs font-medium text-amber-700">(+3)</span>
+          </button>
+
+          <button
+            id="btn-hafal"
+            type="button"
+            class="flex items-center justify-center gap-1.5 rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3.5 text-sm font-bold text-emerald-900 transition hover:bg-emerald-100 active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-emerald-400"
+          >
+            <span>Hafal</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button
+            id="btn-prev"
+            type="button"
+            class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none"
+          >
+            ← Back
+          </button>
+
+          <button
+            id="btn-next"
+            type="button"
+            class="rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none"
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LAYAR 3: SELESAI SEMUA HAFAL -->
+    <section id="complete-view" class="my-auto hidden flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+      <div class="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-xl font-bold text-emerald-700">
+        ✓
+      </div>
+      <h2 class="text-xl font-bold text-slate-900">Semua Kartu Hafal</h2>
+      <p id="complete-summary" class="mt-1.5 text-sm text-slate-500">
+        Sesi selesai.
+      </p>
+      <div class="mt-6 flex w-full max-w-xs flex-col gap-2.5 sm:flex-row">
+        <button
+          id="btn-restart"
+          type="button"
+          class="flex-1 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+        >
+          Ulangi
+        </button>
+        <button
+          id="btn-complete-themes"
+          type="button"
+          class="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        >
+          Pilih Tema
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. DATASET LENGKAP: HYOUGEN, KATA KERJA (1-549), & KATA SIFAT (な 1-64, い 1-109)
+     * Struktur item: { jp, kana, id, tag, exJp, exId }
+     * =========================================================================
+     */
+
+    const BASE_HYOUGEN_CARDS = [
+      { jp: '本当にありがとうございます', kana: 'ほんとうにありがとうございます', id: 'Terima kasih banyak.', exJp: '手伝ってくれて、本当にありがとうございます。', exId: 'Terima kasih banyak sudah membantu saya.' },
+      { jp: 'ありがとうございます', kana: 'ありがとうございます', id: 'Terima kasih.', exJp: 'いつも親切にしてくれて、ありがとうございます。', exId: 'Terima kasih karena selalu bersikap ramah.' },
+      { jp: 'ありがとう', kana: 'ありがとう', id: 'Terima kasih.', exJp: 'プレゼント、ありがとう！とてもうれしいよ。', exId: 'Terima kasih hadiahnya! Aku senang sekali.' },
+      { jp: 'さんきゅう サンキュウ', kana: 'さんきゅう', id: 'Terima kasih.', exJp: 'ペンを貸してくれて、さんきゅう！', exId: 'Makasih ya sudah meminjamkan pulpen!' },
+      { jp: 'どういたしまして', kana: 'どういたしまして', id: 'Sama-sama.', exJp: '「ありがとうございます。」「いいえ、どういたしまして。」', exId: '“Terima kasih.” “Tidak masalah, sama-sama.”' },
+      { jp: 'こちらこそ', kana: 'こちらこそ', id: 'Sama-sama, saya juga.', exJp: 'こちらこそ、いつもお世話になっております。', exId: 'Sama-sama, saya juga selalu terbantu oleh Anda.' },
+      { jp: 'ごくろうさまです', kana: 'ごくろうさまです', id: 'Terima kasih atas kerja keras Anda.', exJp: '残業までしてくれて、ごくろうさまです。', exId: 'Terima kasih atas kerja kerasnya sampai lembur.' },
+      { jp: 'お疲れ様でした', kana: 'おつかれさまでした', id: 'Terima kasih atas kerja keras Anda.', exJp: '今日の仕事は終わりです。お疲れ様でした。', exId: 'Pekerjaan hari ini selesai. Terima kasih atas kerja keras Anda.' },
+      { jp: 'いただきます', kana: 'いただきます', id: 'Selamat makan.', exJp: 'おいしそうですね。では、いただきます。', exId: 'Kelihatannya enak ya. Kalau begitu, selamat makan.' },
+      { jp: 'ごちそうさまでした', kana: 'ごちそうさまでした', id: 'Terima kasih atas makanannya.', exJp: 'とてもおいしかったです。ごちそうさまでした。', exId: 'Sangat enak. Terima kasih atas makanannya.' },
+      { jp: 'おかげで', kana: 'おかげで', id: 'Berkat Anda.', exJp: '先生のおかげで、試験に合格できました。', exId: 'Berkat guru, saya bisa lulus ujian.' },
+      { jp: 'おかげさまです', kana: 'おかげさまです', id: 'Berkat Anda.', exJp: '「お元気ですか。」「はい、おかげさまです。」', exId: '“Apa kabar?” “Ya, baik berkat doa Anda.”' },
+      { jp: 'おじゃまします', kana: 'おじゃまします', id: 'Maaf mengganggu.', exJp: '玄関で靴を脱いで、「おじゃまします」と言いました。', exId: 'Saya melepas sepatu di pintu masuk lalu berkata, “Maaf mengganggu.”' },
+      { jp: 'しつれいします', kana: 'しつれいします', id: 'Permisi.', exJp: '会議室に入るとき、「しつれいします」と言います。', exId: 'Saat masuk ruang rapat, kita mengucapkan “Permisi.”' },
+      { jp: 'ごめんください', kana: 'ごめんください', id: 'Permisi.', exJp: '友達の家に着いて、「ごめんください」と声をかけました。', exId: 'Setibanya di rumah teman, saya memanggil dengan berkata, “Permisi.”' },
+      { jp: 'お久しぶりです', kana: 'おひさしぶりです', id: 'Sudah lama tidak bertemu.', exJp: '田中さん、お久しぶりです。お元気でしたか。', exId: 'Pak Tanaka, sudah lama tidak bertemu. Apa kabar?' },
+      { jp: 'どのへんですか', kana: 'どのへんですか', id: 'Di mana tepatnya?', exJp: '新しい会社は、駅のどのへんですか。', exId: 'Perusahaan barunya di sekitar bagian mana dari stasiun?' },
+      { jp: '申し訳ございません', kana: 'もうしわけございません', id: 'Mohon maaf.', exJp: 'お返事が遅くなり、大変申し訳ございません。', exId: 'Mohon maaf sebesar-besarnya karena balasan saya terlambat.' },
+      { jp: 'すみません', kana: 'すみません', id: 'Maaf atau Permisi.', exJp: 'すみません、駅までの道を教えていただけますか。', exId: 'Permisi, bisakah Anda memberi tahu jalan ke stasiun?' },
+      { jp: 'ごめんなさい', kana: 'ごめんなさい', id: 'Maaf.', exJp: '約束の時間に遅れて、本当にごめんなさい。', exId: 'Maaf sekali saya terlambat dari waktu janji.' },
+      { jp: 'ごめん', kana: 'ごめん', id: 'Maaf.', exJp: 'ごめん、今ちょっと忙しいんだ。', exId: 'Maaf, sekarang aku lagi agak sibuk.' },
+      { jp: 'すまん', kana: 'すまん', id: 'Maaf.', exJp: '悪かった、すまん！次は気をつけるよ。', exId: 'Salahku, maaf ya! Lain kali aku akan hati-hati.' },
+      { jp: 'ただいま', kana: 'ただいま', id: 'Saya pulang.', exJp: '家に帰ったら、まず「ただいま」と言います。', exId: 'Saat pulang ke rumah, pertama-tama kita berkata “Saya pulang.”' },
+      { jp: 'おかえりなさい', kana: 'おかえりなさい', id: 'Selamat datang kembali.', exJp: '母は笑顔で「おかえりなさい」と言ってくれました。', exId: 'Ibu menyambut saya sambil tersenyum dan berkata, “Selamat datang kembali.”' },
+      { jp: 'いってきます', kana: 'いってきます', id: 'Saya pergi dulu.', exJp: 'カバンを持って、「いってきます！」と家を出ました。', exId: 'Sambil membawa tas, saya keluar rumah dan berkata, “Saya pergi dulu!”' },
+      { jp: 'いらっしゃいませ', kana: 'いらっしゃいませ', id: 'Selamat datang.', exJp: '店員さんが元気よく「いらっしゃいませ」と言いました。', exId: 'Pegawai toko menyambut dengan bersemangat, “Selamat datang.”' },
+      { jp: 'おまたせしました', kana: 'おまたせしました', id: 'Maaf telah membuat Anda menunggu.', exJp: 'おまたせしました。すぐにご案内いたします。', exId: 'Maaf telah membuat Anda menunggu. Segera saya antar.' },
+      { jp: '少々おまちください', kana: 'しょうしょうおまちください', id: 'Tolong tunggu sebentar.', exJp: '確認いたしますので、少々おまちください。', exId: 'Saya akan mengeceknya dulu, jadi tolong tunggu sebentar.' },
+      { jp: 'きをつけてください', kana: 'きをつけてください', id: 'Tolong hati-hati.', exJp: '雨が降っていますから、足元にきをつけてください。', exId: 'Karena sedang hujan, tolong hati-hati dengan langkah kaki Anda.' },
+      { jp: 'おねがいします', kana: 'おねがいします', id: 'Tolong atau Mohon bantuannya.', exJp: 'この書類のコピーをおねがいします。', exId: 'Tolong fotokopikan dokumen ini.' },
+      { jp: 'おさきにしつれいします', kana: 'おさきにしつれいします', id: 'Maaf saya pamit dulu.', exJp: '仕事が終わったので、おさきにしつれいします。', exId: 'Karena pekerjaan saya sudah selesai, maaf saya pamit duluan.' },
+      { jp: 'おやすみなさい', kana: 'おやすみなさい', id: 'Selamat malam.', exJp: 'もう12時ですね。おやすみなさい。', exId: 'Sudah jam 12 malam ya. Selamat malam.' },
+      { jp: 'おめでとうございます', kana: 'おめでとうございます', id: 'Selamat.', exJp: 'ご結婚、本当におめでとうございます。', exId: 'Selamat atas pernikahan Anda.' },
+      { jp: 'あけましておめでとうございます', kana: 'あけましておめでとうございます', id: 'Selamat tahun baru.', exJp: 'あけましておめでとうございます。今年もよろしくお願いします。', exId: 'Selamat tahun baru. Mohon bantuannya juga di tahun ini.' },
+      { jp: 'もう少し', kana: 'もうすこし', id: 'Sedikit lagi.', exJp: '駅まであともう少しですから、頑張りましょう。', exId: 'Tinggal sedikit lagi sampai stasiun, ayo semangat.' },
+      { jp: 'ゆっくり', kana: 'ゆっくり', id: 'Dengan santai atau Pelan-pelan.', exJp: '週末は家でゆっくり休みたいです。', exId: 'Akhir pekan ini saya ingin beristirahat dengan santai di rumah.' },
+      { jp: 'もう一度', kana: 'もういちど', id: 'Sekali lagi.', exJp: 'すみませんが、もう一度ゆっくり言ってください。', exId: 'Maaf, tolong ucapkan sekali lagi secara perlahan.' },
+      { jp: 'わかります', kana: 'わかります', id: 'Saya mengerti.', exJp: 'はい、その意味がよくわかります。', exId: 'Ya, saya mengerti betul maksudnya.' },
+      { jp: 'かしこまりました', kana: 'かしこまりました', id: 'Baik, saya mengerti.', exJp: 'お飲み物はコーヒーですね。かしこまりました。', exId: 'Minumannya kopi ya. Baik, saya mengerti.' },
+      { jp: 'よろしくお願いします', kana: 'よろしくおねがいします', id: 'Mohon bantuannya.', exJp: '来月からこの部署で働きます。よろしくお願いします。', exId: 'Mulai bulan depan saya bekerja di divisi ini. Mohon bantuannya.' },
+      { jp: 'どうぞ', kana: 'どうぞ', id: 'Silakan.', exJp: 'どうぞ、こちらの席にお座りください。', exId: 'Silakan duduk di kursi sebelah sini.' },
+      { jp: 'えーと', kana: 'えーと', id: 'Hmm...', exJp: 'えーと、次の電車は何時でしたか。', exId: 'Hmm..., kereta berikutnya jam berapa ya?' },
+      { jp: 'そうですか', kana: 'そうですか', id: 'Oh begitu.', exJp: 'そうですか。それは大変でしたね。', exId: 'Oh, begitu. Pasti berat sekali ya.' },
+      { jp: 'ヘー', kana: 'へー', id: 'Wow!', exJp: 'ヘー、日本に10年も住んでいたんですか。', exId: 'Wow, Anda pernah tinggal di Jepang selama 10 tahun?' },
+      { jp: 'すごい', kana: 'すごい', id: 'Hebat atau Luar biasa.', exJp: '日本語がとても上手ですね。すごい！', exId: 'Bahasa Jepangmu pintar sekali. Hebat!' },
+      { jp: '私はちょっと', kana: 'わたしはちょっと', id: 'Saya agak...', exJp: '「今夜飲みに行きませんか。」「すみません、私はちょっと…」', exId: '“Malam ini mau pergi minum?” “Maaf, saya agak...”' },
+      { jp: '大丈夫ですか', kana: 'だいじょうぶですか', id: 'Kamu tidak apa-apa?', exJp: '顔色が悪いですが、大丈夫ですか。', exId: 'Wajahmu tampak pucat, kamu tidak apa-apa?' },
+      { jp: 'いえ、けっこうです', kana: 'いえ、けっこうです', id: 'Tidak, terima kasih.', exJp: '「おかわりはいかがですか。」「いえ、けっこうです。」', exId: '“Mau tambah lagi?” “Tidak, terima kasih.”' },
+      { jp: 'はい、おねがいします', kana: 'はい、おねがいします', id: 'Ya, tolong.', exJp: '「袋にお入れしますか。」「はい、おねがいします。」', exId: '“Apakah dimasukkan ke kantong?” “Ya, tolong.”' },
+      { jp: '〜ください', kana: '〜ください', id: 'Tolong...', exJp: 'ここに名前と電話番号を書いてください。', exId: 'Tolong tulis nama dan nomor telepon di sini.' },
+      { jp: 'うーん', kana: 'うーん', id: 'Hmm...', exJp: 'うーん、どちらの色にしようか迷います。', exId: 'Hmm..., saya bingung mau pilih warna yang mana.' },
+      { jp: 'どうですか', kana: 'どうですか', id: 'Bagaimana?', exJp: '新しい仕事はどうですか。もう慣れましたか。', exId: 'Bagaimana pekerjaan barunya? Sudah terbiasa?' },
+      { jp: 'いかがですか', kana: 'いかがですか', id: 'Bagaimana?', exJp: '温かいお茶はいかがですか。', exId: 'Bagaimana kalau teh hangat?' },
+      { jp: 'お世話になりました', kana: 'おせわになりました', id: 'Terima kasih atas bantuan Anda.', exJp: '出張中は大変お世話になりました。', exId: 'Terima kasih atas bantuan Anda selama perjalanan dinas.' },
+      { jp: 'いいですね', kana: 'いいですね', id: 'Bagus ya.', exJp: '土曜日に海へ行くんですか。いいですね！', exId: 'Hari Sabtu mau pergi ke laut? Bagus ya!' },
+      { jp: 'ふーん', kana: 'ふーん', id: 'Oh begitu.', exJp: 'ふーん、そんなことがあったんだ。', exId: 'Oh begitu, ternyata ada kejadian seperti itu.' },
+      { jp: 'たぶん', kana: 'たぶん', id: 'Mungkin.', exJp: '明日はたぶん雨が降ると思います。', exId: 'Besok saya rasa mungkin akan turun hujan.' },
+      { jp: 'ええ', kana: 'ええ', id: 'Ya.', exJp: 'ええ、私もそう思います。', exId: 'Ya, saya juga berpikir begitu.' },
+      { jp: 'だいたい', kana: 'だいたい', id: 'Kira-kira atau Sebagian besar.', exJp: '資料の準備はだいたい終わりました。', exId: 'Persiapan materi kira-kira sudah selesai.' },
+      { jp: 'ときどき', kana: 'ときどき', id: 'Kadang-kadang.', exJp: '休みの日はときどき映画を見に行きます。', exId: 'Di hari libur saya kadang-kadang pergi menonton film.' },
+      { jp: 'よく', kana: 'よく', id: 'Sering.', exJp: 'このカフェにはよく来ます。', exId: 'Saya sering datang ke kafe ini.' },
+      { jp: 'たいてい', kana: 'たいてい', id: 'Biasanya.', exJp: '朝ごはんはたいていパンとコーヒーです。', exId: 'Sarapan saya biasanya roti dan kopi.' },
+      { jp: 'いつも', kana: 'いつも', id: 'Selalu.', exJp: 'いつも助けてくれてありがとう。', exId: 'Terima kasih karena selalu menolongku.' },
+      { jp: 'ずっと', kana: 'ずっと', id: 'Terus-menerus.', exJp: '朝からずっと雨が降り続いています。', exId: 'Hujan turun terus-menerus sejak pagi.' },
+      { jp: 'あまり', kana: 'あまり', id: 'Jarang.', exJp: '平日はあまりテレビを見ません。', exId: 'Pada hari kerja saya jarang menonton TV.' },
+      { jp: 'なかなか', kana: 'なかなか', id: 'Tidak mudah.', exJp: '漢字はなかなか覚えられません。', exId: 'Kanji tidak mudah untuk dihafal.' },
+      { jp: 'ぜんぜん', kana: 'ぜんぜん', id: 'Sama sekali tidak.', exJp: '今日はぜんぜん寒くありません。', exId: 'Hari ini sama sekali tidak dingin.' },
+      { jp: 'もちろん', kana: 'もちろん', id: 'Tentu saja.', exJp: '「手伝ってもいいですか。」「もちろん！」', exId: '“Boleh saya bantu?” “Tentu saja!”' },
+      { jp: 'そうですね', kana: 'そうですね', id: 'Ya, benar atau Hmm, begitu ya.', exJp: 'そうですね、それが一番いい方法だと思います。', exId: 'Ya benar, saya rasa itu cara yang paling baik.' },
+      { jp: '残念ですね (ざんねん)', kana: 'ざんねんですね', id: 'Sayang sekali.', exJp: 'コンサートに行けなくなって、残念ですね。', exId: 'Sayang sekali ya jadi tidak bisa pergi ke konser.' },
+      { jp: 'またこんど', kana: 'またこんど', id: 'Lain kali saja.', exJp: '今日は時間がないので、またこんど話しましょう。', exId: 'Hari ini tidak ada waktu, mari mengobrol lain kali saja.' },
+      { jp: 'いいね', kana: 'いいね', id: 'Bagus atau Setuju.', exJp: 'そのアイデア、すごくいいね！', exId: 'Ide itu bagus banget!' },
+      { jp: '了解(りょうかい)', kana: 'りょうかい', id: 'Mengerti.', exJp: '了解！10時に駅の改札前で待ってるね。', exId: 'Mengerti! Aku tunggu di depan pintu tiket stasiun jam 10 ya.' },
+      { jp: 'たしかに', kana: 'たしかに', id: 'Benar juga.', exJp: 'たしかに、あなたの言う通りです。', exId: 'Benar juga, persis seperti yang kamu katakan.' },
+      { jp: 'ぐすん', kana: 'ぐすん', id: 'Hiks.', exJp: '悲しい映画を見て、ぐすんと泣きました。', exId: 'Menonton film sedih, lalu menangis terisak (hiks).' },
+      { jp: 'そうですねえ', kana: 'そうですねえ', id: 'Benar juga, ya.', exJp: 'そうですねえ、もう少し考えてみましょう。', exId: 'Benar juga, ya, mari kita pikirkan sedikit lagi.' },
+      { jp: 'おおりください', kana: 'おおりください', id: 'Silakan turun.', exJp: '電車が止まりましたら、おおりください。', exId: 'Setelah kereta berhenti, silakan turun.' },
+      { jp: 'さらに', kana: 'さらに', id: 'Selain itu atau Lebih jauh lagi.', exJp: '新しい機能が増えて、さらに便利になりました。', exId: 'Fitur baru bertambah sehingga menjadi lebih jauh lebih praktis.' },
+      { jp: 'ゆっくりします', kana: 'ゆっくりします', id: 'Saya akan bersantai.', exJp: '今日はどこへも行かないで、家でゆっくりします。', exId: 'Hari ini saya tidak pergi ke mana-mana dan akan bersantai di rumah.' },
+      { jp: 'まあまあ', kana: 'まあまあ', id: 'Lumayan atau Begitulah.', exJp: 'テストの結果はまあまあでした。', exId: 'Hasil ujiannya lumayan.' },
+      { jp: 'どこにも', kana: 'どこにも', id: 'Tidak ke mana-mana.', exJp: '日曜日はどこにも行きませんでした。', exId: 'Hari Minggu saya tidak pergi ke mana-mana.' },
+      { jp: 'よかった', kana: 'よかった', id: 'Syukurlah.', exJp: '財布が見つかって、本当によかった！', exId: 'Dompetnya ketemu, syukurlah!' },
+      { jp: 'まだまだ', kana: 'まだまだ', id: 'Masih jauh atau Belum selesai.', exJp: '私の日本語はまだまだ上手ではありません。', exId: 'Bahasa Jepang saya masih jauh dari mahir.' },
+      { jp: 'いつでも', kana: 'いつでも', id: 'Kapan saja.', exJp: '分からないことがあったら、いつでも聞いてください。', exId: 'Kalau ada hal yang tidak dimengerti, silakan tanya kapan saja.' },
+      { jp: 'また', kana: 'また', id: 'Lagi atau Sampai jumpa lagi.', exJp: 'じゃあ、また来週会いましょう。', exId: 'Kalau begitu, sampai jumpa lagi minggu depan.' },
+      { jp: 'もうすぐ', kana: 'もうすぐ', id: 'Segera atau Sebentar lagi.', exJp: 'もうすぐ桜の季節になりますね。', exId: 'Sebentar lagi musim bunga sakura tiba ya.' },
+      { jp: 'どこか', kana: 'どこか', id: 'Di suatu tempat.', exJp: '夏休みはどこかへ旅行に行きたいです。', exId: 'Liburan musim panas nanti saya ingin berwisata ke suatu tempat.' },
+      { jp: 'それに', kana: 'それに', id: 'Selain itu.', exJp: 'この店は料理がおいしいし、それに値段も安いです。', exId: 'Restoran ini makanannya enak, selain itu harganya juga murah.' },
+      { jp: 'それから', kana: 'それから', id: 'Lalu atau Setelah itu.', exJp: '宿題をして、それからゲームをします。', exId: 'Saya mengerjakan PR, lalu setelah itu bermain game.' },
+      { jp: 'なんとか', kana: 'なんとか', id: 'Dengan cara tertentu atau Entah bagaimana.', exJp: '道に迷いましたが、なんとか時間通りに着きました。', exId: 'Sempat tersesat, tapi entah bagaimana berhasil tiba tepat waktu.' },
+      { jp: 'ちょうど', kana: 'ちょうど', id: 'Tepat atau Pas.', exJp: '今ちょうど昼ごはんを食べ終わったところです。', exId: 'Sekarang saya baru saja tepat selesai makan siang.' },
+      { jp: 'とくに', kana: 'とくに', id: 'Terutama.', exJp: '日本料理の中で、とくに寿司が好きです。', exId: 'Di antara masakan Jepang, saya terutama suka sushi.' },
+      { jp: 'では', kana: 'では', id: 'Kalau begitu.', exJp: 'では、そろそろ会議を始めましょう。', exId: 'Kalau begitu, mari kita segera mulai rapatnya.' },
+      { jp: 'いまから', kana: 'いまから', id: 'Mulai sekarang.', exJp: 'いまから駅へ向かいます。', exId: 'Mulai sekarang saya menuju ke stasiun.' },
+      { jp: 'さきに', kana: 'さきに', id: 'Lebih dulu.', exJp: 'おさきにどうぞ。私はあとで行きます。', exId: 'Silakan lebih dulu. Saya menyusul nanti.' },
+      { jp: 'すごく', kana: 'すごく', id: 'Sangat atau Luar biasa.', exJp: '昨日の映画はすごく面白かったです。', exId: 'Film kemarin sangat menarik.' },
+      { jp: 'とても', kana: 'とても', id: 'Sangat.', exJp: 'このケーキはとても甘くておいしいです。', exId: 'Kue ini sangat manis dan enak.' },
+      { jp: 'なにか', kana: 'なにか', id: 'Sesuatu.', exJp: '冷たいものでも、なにか飲みませんか。', exId: 'Bagaimana kalau minum sesuatu, seperti minuman dingin?' },
+      { jp: 'どのぐらい', kana: 'どのぐらい', id: 'Seberapa banyak? atau Seberapa lama?', exJp: '家から会社までどのぐらいかかりますか。', exId: 'Dari rumah ke perusahaan memakan waktu seberapa lama?' },
+      { jp: 'どれぐらい', kana: 'どれぐらい', id: 'Seberapa banyak? atau Seberapa lama?', exJp: '日本語を勉強してどれぐらいになりますか。', exId: 'Sudah berapa lama Anda belajar bahasa Jepang?' },
+      { jp: 'なんかいも', kana: 'なんかいも', id: 'Berkali-kali.', exJp: '大切な単語なので、なんかいも練習しました。', exId: 'Karena kosakata penting, saya melatihnya berkali-kali.' },
+      { jp: 'よかったら', kana: 'よかったら', id: 'Jika berkenan.', exJp: 'よかったら、このお菓子を食べてください。', exId: 'Jika berkenan, silakan makan camilan ini.' },
+      { jp: 'まあ', kana: 'まあ', id: 'Hmm... atau Yah...', exJp: 'まあ、焦らずにやってみましょう。', exId: 'Yah, mari kita coba kerjakan tanpa terburu-buru.' },
+      { jp: 'できるだけ', kana: 'できるだけ', id: 'Sebisa mungkin.', exJp: 'できるだけ早く連絡するようにします。', exId: 'Saya akan usahakan menghubungi secepat mungkin.' },
+      { jp: 'おだいじに', kana: 'おだいじに', id: 'Semoga lekas sembuh.', exJp: '風邪ですか。どうぞおだいじに。', exId: 'Masuk angin ya? Semoga lekas sembuh.' },
+      { jp: 'いままでに', kana: 'いままでに', id: 'Hingga sekarang.', exJp: 'いままでに富士山に登ったことがありますか。', exId: 'Hingga sekarang, pernahkah Anda mendaki Gunung Fuji?' },
+      { jp: 'それと', kana: 'それと', id: 'Selain itu.', exJp: 'パスポートとチケット、それと財布を持ちましたか。', exId: 'Paspor dan tiket, selain itu dompet sudah dibawa?' },
+      { jp: 'けっこう', kana: 'けっこう', id: 'Cukup atau Lumayan.', exJp: 'このカバンは軽いのに、けっこう丈夫です。', exId: 'Tas ini meskipun ringan, cukup kuat.' },
+      { jp: 'なるほど', kana: 'なるほど', id: 'Saya mengerti atau Begitu.', exJp: 'なるほど、そういう理由があったんですね。', exId: 'Begitu, ternyata ada alasan seperti itu ya.' },
+      { jp: 'じゅうぶんに', kana: 'じゅうぶんに', id: 'Dengan cukup atau Secara memadai.', exJp: 'テストの前に、じゅうぶんに睡眠をとってください。', exId: 'Sebelum ujian, tidurlah dengan cukup.' },
+      { jp: 'しっかりと', kana: 'しっかりと', id: 'Dengan baik atau Dengan pasti.', exJp: '説明をしっかりと聞いてから作業してください。', exId: 'Dengarkan penjelasan dengan baik baru mulai bekerja.' },
+      { jp: 'おじゃまする', kana: 'おじゃまする', id: 'Saya akan mengunjungi (dengan sopan).', exJp: '来週、先輩の家におじゃまする予定です。', exId: 'Minggu depan saya berencana mengunjungi rumah senior.' },
+      { jp: 'きっと', kana: 'きっと', id: 'Pasti.', exJp: '毎日練習すれば、きっと上手になりますよ。', exId: 'Kalau berlatih setiap hari, pasti akan menjadi mahir.' },
+      { jp: 'おしあわせに', kana: 'おしあわせに', id: 'Semoga bahagia.', exJp: 'お二人の門出を祝って、どうぞおしあわせに。', exId: 'Selamat menempuh hidup baru bagi kalian berdua, semoga bahagia.' },
+      { jp: 'それなら', kana: 'それなら', id: 'Kalau begitu.', exJp: '雨が降っているの？それなら傘を持っていこう。', exId: 'Sedang hujan ya? Kalau begitu mari bawa payung.' },
+      { jp: 'それでは', kana: 'それでは', id: 'Kalau begitu, jika begitu.', exJp: 'それでは、本日の授業を終わります。', exId: 'Kalau begitu, pelajaran hari ini kita akhiri.' },
+      { jp: 'たいせつにする', kana: 'たいせつにする', id: 'Menjaga dengan hati-hati.', exJp: '家族との時間をたいせつにしています。', exId: 'Saya menjaga waktu bersama keluarga dengan hati-hati.' },
+      { jp: 'おげんきで', kana: 'おげんきで', id: 'Semoga sehat selalu.', exJp: '国へ帰っても、どうぞおげんきで。', exId: 'Meskipun sudah pulang ke negara asal, semoga sehat selalu.' },
+      { jp: 'かんぱい', kana: 'かんぱい', id: 'Cheers! atau Selamat minum!', exJp: 'みんなの成功を祝って、かんぱい！', exId: 'Untuk merayakan kesuksesan kita semua, cheers!' },
+      { jp: 'げんきでいてください', kana: 'げんきでいてください', id: 'Tolong tetap sehat.', exJp: 'いつまでもげんきでいてくださいね。', exId: 'Tolong tetap sehat selamanya ya.' },
+      { jp: 'とうとう', kana: 'とうとう', id: 'Akhirnya atau Pada akhirnya.', exJp: '長い準備を経て、とうとう店がオープンしました。', exId: 'Setelah persiapan panjang, akhirnya toko itu dibuka.' },
+      { jp: '~ますように', kana: '〜ますように', id: 'Semoga... atau Harap...', exJp: '明日の試験に合格できますように。', exId: 'Semoga saya bisa lulus ujian besok.' },
+      { jp: 'いつまでも', kana: 'いつまでも', id: 'Selamanya atau Untuk selamanya.', exJp: '今日の楽しい思い出をいつまでも忘れません。', exId: 'Saya tidak akan melupakan kenangan menyenangkan hari ini selamanya.' },
+      { jp: 'これまで', kana: 'これまで', id: 'Hingga saat ini.', exJp: 'これまで支えてくれて、本当に感謝しています。', exId: 'Saya sangat berterima kasih atas dukungan hingga saat ini.' },
+      { jp: 'いちばん', kana: 'いちばん', id: 'Paling atau Yang terbaik.', exJp: '季節の中で春がいちばん好きです。', exId: 'Di antara musim-musim, saya paling suka musim semi.' },
+      { jp: 'なんでも', kana: 'なんでも', id: 'Apa saja.', exJp: '彼は好き嫌いがなく、なんでも食べます。', exId: 'Dia tidak pilih-pilih makanan dan makan apa saja.' },
+      { jp: 'だれか', kana: 'だれか', id: 'Seseorang.', exJp: '教室の中にだれかいますか。', exId: 'Apakah ada seseorang di dalam kelas?' },
+      { jp: 'そんな', kana: 'そんな', id: 'Begitu atau Seperti itu.', exJp: 'そんなに心配しなくても大丈夫ですよ。', exId: 'Tidak perlu khawatir seperti itu kok, tidak apa-apa.' },
+      { jp: 'きっかけ', kana: 'きっかけ', id: 'Penyebab atau Alasan untuk memulai.', exJp: 'アニメを見たのがきっかけで、日本語を始めました。', exId: 'Berawal dari menonton anime sebagai alasan untuk memulai, saya belajar bahasa Jepang.' },
+      { jp: 'まず', kana: 'まず', id: 'Pertama-tama.', exJp: 'まず手を洗ってから、食事をしましょう。', exId: 'Pertama-tama mari cuci tangan dulu baru makan.' },
+      { jp: 'できれば', kana: 'できれば', id: 'Jika bisa atau Kalau bisa.', exJp: 'できれば窓側の席に座りたいです。', exId: 'Jika bisa, saya ingin duduk di kursi dekat jendela.' },
+      { jp: 'そっか', kana: 'そっか', id: 'Oh, begitu.', exJp: 'そっか、明日は祝日だから学校が休みなんだね。', exId: 'Oh, begitu, besok tanggal merah jadi sekolah libur ya.' },
+      { jp: 'それにします', kana: 'それにします', id: 'Saya akan memilih itu.', exJp: 'このカレーおいしそう。私はそれにします。', exId: 'Kari ini kelihatannya enak. Saya akan memilih itu.' },
+      { jp: 'お会計おねがいします', kana: 'おかいけいおねがいします', id: 'Tolong tagihannya.', exJp: 'すみません、テーブルでお会計おねがいします。', exId: 'Permisi, tolong tagihannya di meja.' },
+      { jp: '別々でおねがいします', kana: 'べつべつでおねがいします', id: 'Tolong bayar terpisah.', exJp: '支払いは別々でおねがいします。', exId: 'Pembayarannya tolong bayar terpisah.' },
+      { jp: 'なんめいさまですか', kana: 'なんめいさまですか', id: 'Berapa orang?', exJp: 'いらっしゃいませ。なんめいさまですか。', exId: 'Selamat datang. Berapa orang?' },
+      { jp: 'ごちゅうもん', kana: 'ごちゅうもん', id: 'Pemesanan?', exJp: 'ごちゅうもんはお決まりでしょうか。', exId: 'Apakah pemesanan Anda sudah ditentukan?' },
+      { jp: 'よろしいですか', kana: 'よろしいですか', id: 'Apakah itu baik? atau Apakah itu boleh?', exJp: 'こちらの内容でよろしいですか。', exId: 'Apakah itu boleh dengan isi seperti ini?' },
+      { jp: '~がございます', kana: '〜がございます', id: 'Ada... atau Tersedia...', exJp: 'エレベーターは奥にございます。', exId: 'Lift tersedia di bagian dalam.' },
+      { jp: 'どうなさいますか', kana: 'どうなさいますか', id: 'Apa yang ingin Anda lakukan?', exJp: 'レシートはどうなさいますか。', exId: 'Apa yang ingin Anda lakukan dengan struknya?' },
+      { jp: 'いじょうでよろしいですか', kana: 'いじょうでよろしいですか', id: 'Apakah ini sudah cukup?', exJp: 'ご注文はいじょうでよろしいですか。', exId: 'Apakah ini sudah cukup untuk pesanannya?' },
+      { jp: 'おまちがいないでしょうか', kana: 'おまちがいないでしょうか', id: 'Apakah Anda yakin tidak ada kesalahan?', exJp: 'お釣りにおまちがいないでしょうか。', exId: 'Apakah Anda yakin tidak ada kesalahan pada uang kembalian?' },
+      { jp: 'ご提示ください', kana: 'ごていじください', id: 'Silakan tunjukkan (sesuatu).', exJp: '受付で身分証明書をご提示ください。', exId: 'Silakan tunjukkan kartu identitas di meja resepsionis.' },
+      { jp: 'ご利用できません', kana: 'ごりようできません', id: 'Tidak tersedia. atau Tidak dapat digunakan.', exJp: '申し訳ありませんが、このカードはご利用できません。', exId: 'Mohon maaf, kartu ini tidak dapat digunakan.' },
+      { jp: 'そのまま', kana: 'そのまま', id: 'Seperti itu saja atau Tetap seperti itu.', exJp: '靴を履いたまま、そのままお入りください。', exId: 'Silakan masuk tetap seperti itu tanpa melepas sepatu.' },
+      { jp: 'いちどに', kana: 'いちどに', id: 'Sekaligus.', exJp: '薬をいちどにたくさん飲まないでください。', exId: 'Jangan minum obat terlalu banyak sekaligus.' },
+      { jp: 'そんなに', kana: 'そんなに', id: 'Seperti itu atau Begitu banyak?', exJp: '今日のテストはそんなに難しくなかったです。', exId: 'Ujian hari ini tidak sesulit seperti itu.' },
+      { jp: 'こうやって', kana: 'こうやって', id: 'Seperti ini.', exJp: 'お箸はこうやって持ちますよ。', exId: 'Sumpit dipegang dengan cara seperti ini ya.' },
+      { jp: 'どれも', kana: 'どれも', id: 'Semua (pilihan).', exJp: 'この店のパンはどれもおいしそうです。', exId: 'Roti di toko ini semua pilihan terlihat enak.' },
+      { jp: 'いつか', kana: 'いつか', id: 'Suatu saat nanti.', exJp: 'いつか日本中を旅行してみたいです。', exId: 'Suatu saat nanti saya ingin mencoba berkeliling Jepang.' },
+      { jp: 'やっぱり', kana: 'やっぱり', id: 'Seperti yang saya pikirkan. atau Ternyata.', exJp: 'やっぱり夏は冷たいスイカが一番ですね。', exId: 'Ternyata musim panas paling pas makan semangka dingin ya.' },
+      { jp: 'まったく', kana: 'まったく', id: 'Benar-benar! atau Sungguh!', exJp: 'まったく、何度言ったら分かるんだ。', exId: 'Benar-benar deh, harus dibilang berapa kali baru mengerti.' },
+      { jp: 'いがいに', kana: 'いがいに', id: 'Tidak terduga atau Di luar dugaan.', exJp: 'この問題はいがいに簡単でした。', exId: 'Soal ini di luar dugaan ternyata mudah.' },
+      { jp: 'おこしください', kana: 'おこしください', id: 'Silakan datang.', exJp: 'お時間がございましたら、ぜひおこしください。', exId: 'Jika ada waktu, silakan datang berkunjung.' },
+      { jp: 'ごあんないをいたします', kana: 'ごあんないをいたします', id: 'Saya akan memberikan informasi.', exJp: 'ただいま係の者がごあんないをいたします。', exId: 'Sekarang petugas kami akan memberikan informasi dan memandu Anda.' },
+      { jp: 'なんていいましたか', kana: 'なんていいましたか', id: 'Apa yang Anda katakan?', exJp: 'すみません、今なんていいましたか。', exId: 'Maaf, barusan apa yang Anda katakan?' },
+      { jp: '行っております', kana: 'いっております', id: 'Sedang pergi.', exJp: '課長はただいま外出に行っております。', exId: 'Kepala bagian saat ini sedang pergi keluar.' },
+      { jp: 'ごめいわくをおかけします', kana: 'ごめいわくをおかけします', id: 'Maaf mengganggu Anda.', exJp: '工事中はごめいわくをおかけします。', exId: 'Maaf mengganggu Anda selama masa konstruksi.' },
+      { jp: 'あのへん', kana: 'あのへん', id: 'Di sekitar sana.', exJp: '郵便局はあのへんにありますよ。', exId: 'Kantor pos ada di sekitar sana.' },
+      { jp: 'だから', kana: 'だから', id: 'Karena itu. atau Jadi...', exJp: '寝坊しました。だからタクシーで来ました。', exId: 'Saya bangun kesiangan. Karena itu saya datang naik taksi.' },
+      { jp: 'きらきら', kana: 'きらきら', id: 'Berkilau.', exJp: '夜空の星がきらきら輝いています。', exId: 'Bintang-bintang di langit malam bersinar berkilau.' },
+      { jp: 'しばらく', kana: 'しばらく', id: 'Sebentar. atau Untuk sementara.', exJp: 'しばらくお待ちいただけますか。', exId: 'Bisakah Anda menunggu sebentar?' },
+      { jp: 'かきのとおりに', kana: 'かきのとおりに', id: 'Seperti yang tertulis.', exJp: 'かきのとおりに申込書をご記入ください。', exId: 'Silakan isi formulir pendaftaran seperti yang tertulis.' },
+      { jp: 'ごきょうりょくおねがいします', kana: 'ごきょうりょくおねがいします', id: 'Tolong bantu saya.', exJp: 'ゴミの分別にごきょうりょくおねがいします。', exId: 'Tolong bantu saya dengan kerja sama memilah sampah.' },
+      { jp: 'つきあたり', kana: 'つきあたり', id: 'Sampai di ujung.', exJp: 'この廊下のつきあたりを右に曲がってください。', exId: 'Silakan belok kanan sampai di ujung lorong ini.' },
+      { jp: 'さあ', kana: 'さあ', id: 'Ayo! atau Mari!', exJp: 'さあ、時間ですから出発しましょう！', exId: 'Ayo, sudah waktunya, mari berangkat!' },
+      { jp: 'お見えです', kana: 'おみえです', id: 'Dia sedang datang.', exJp: 'お客様がロビーにお見えです。', exId: 'Tamu sudah datang di lobi.' },
+      { jp: 'ごえんりょしないでください', kana: 'ごえんりょしないでください', id: 'Silakan tanpa ragu.', exJp: 'どうぞごえんりょしないでください。たくさん召し上がってください。', exId: 'Silakan tanpa ragu. Silakan makan yang banyak.' },
+      { jp: 'おいでくださって、ありがとうございます', kana: 'おいでくださって、ありがとうございます', id: 'Terima kasih telah datang.', exJp: 'お忙しい中おいでくださって、ありがとうございます。', exId: 'Terima kasih telah datang di tengah kesibukan Anda.' },
+      { jp: 'お並びください', kana: 'おならびください', id: 'Silakan mengantre.', exJp: '黄色い線の後ろにお並びください。', exId: 'Silakan mengantre di belakang garis kuning.' },
+      { jp: 'どんなふうに', kana: 'どんなふうに', id: 'Bagaimana caranya?', exJp: 'この機械はどんなふうに使いますか。', exId: 'Mesin ini digunakan bagaimana caranya?' },
+      { jp: '実際に', kana: 'じっさいに', id: 'Secara nyata. atau Sebenarnya.', exJp: '実際にやってみると、思ったより簡単でした。', exId: 'Saat dicoba secara nyata, ternyata lebih mudah dari dugaan.' },
+      { jp: 'ことよろ', kana: 'ことよろ', id: 'Selamat (di acara atau tahun baru).', exJp: 'あけおめ！今年もことよろね！', exId: 'Met tahun baru! Sukses dan mohon bantuannya tahun ini ya!' },
+      { jp: 'あけおめ', kana: 'あけおめ', id: 'Selamat Tahun Baru!', exJp: 'あけおめ！去年はいろいろありがとう。', exId: 'Selamat Tahun Baru! Makasih banyak buat tahun lalu ya.' },
+      { jp: 'だったら', kana: 'だったら', id: 'Kalau begitu atau Jika begitu.', exJp: '電車が止まってるの？だったらバスで行こう。', exId: 'Keretanya berhenti? Kalau begitu ayo naik bus.' },
+      { jp: 'まあ', kana: 'まあ', id: 'Hmm... atau Yah...', exJp: 'まあ、天気もいいし散歩でもしようか。', exId: 'Yah, cuacanya juga cerah, bagaimana kalau jalan-jalan?' },
+      { jp: 'あら', kana: 'あら', id: 'Oh? atau Wah?', exJp: 'あら、もうこんな時間になってしまったわ。', exId: 'Wah, ternyata sudah jam segini ya.' },
+      { jp: 'どうすればいいですか', kana: 'どうすればいいですか', id: 'Apa yang harus saya lakukan?', exJp: 'パスワードを忘れたときは、どうすればいいですか。', exId: 'Kalau lupa kata sandi, apa yang harus saya lakukan?' },
+      { jp: 'それじゃあ', kana: 'それじゃあ', id: 'Kalau begitu... atau Jika begitu...', exJp: 'それじゃあ、また明日連絡するね。', exId: 'Kalau begitu, aku hubungi lagi besok ya.' },
+      { jp: 'どうしてかなあ', kana: 'どうしてかなあ', id: 'Kenapa ya? atau Kenapa begitu?', exJp: '鍵が見つからないな。どうしてかなあ。', exId: 'Kuncinya tidak ketemu ya. Kenapa ya?' },
+      { jp: 'そうしたら', kana: 'そうしたら', id: 'Jika begitu atau Kalau begitu...', exJp: 'まず駅に着いたら電話して。そうしたら迎えに行くよ。', exId: 'Begitu tiba di stasiun telepon dulu. Jika begitu aku akan menjemputmu.' },
+      { jp: 'ちゃんと', kana: 'ちゃんと', id: 'Dengan benar atau Dengan tepat.', exJp: '忘れ物がないか、ちゃんと確認してください。', exId: 'Tolong periksa dengan benar apakah ada barang yang tertinggal.' },
+      { jp: 'どうしたの', kana: 'どうしたの', id: 'Ada apa? atau Apa yang terjadi?', exJp: '元気がないね。何かあったの？どうしたの？', exId: 'Kamu kelihatan lesu. Ada sesuatu? Ada apa?' },
+      { jp: 'そうなの', kana: 'そうなの', id: 'Begitu ya atau Memang begitu.', exJp: '「来月引っ越すんだ。」「えっ、そうなの？」', exId: '“Bulan depan aku pindah rumah.” “Eh, begitu ya?”' },
+      { jp: 'だんだん', kana: 'だんだん', id: 'Semakin lama atau Secara perlahan.', exJp: '春になって、だんだん暖かくなってきました。', exId: 'Memasuki musim semi, udara secara perlahan menjadi hangat.' },
+      { jp: '気に入る', kana: 'きにいる', id: 'Menyukai atau Tertarik pada.', exJp: 'この街の雰囲気がとても気に入りました。', exId: 'Saya sangat menyukai suasana kota ini.' },
+      { jp: 'しかも', kana: 'しかも', id: 'Selain itu atau Apa lagi', exJp: 'この部屋は広いし、しかも駅から近いです。', exId: 'Kamar ini luas, selain itu dekat juga dari stasiun.' },
+      { jp: 'えっ!', kana: 'えっ!', id: 'Eh? atau Apa?', exJp: 'えっ！本当に宝くじに当たったの？', exId: 'Eh? Kamu beneran menang lotre?' },
+      { jp: 'ええっ', kana: 'ええっ', id: 'Apa? atau Benarkah?', exJp: 'ええっ、明日のテストが中止になったの？', exId: 'Apa? Ujian besok dibatalkan?' },
+      { jp: 'ぎゃっ', kana: 'ぎゃっ', id: 'Aaa! atau Hah!', exJp: '急に虫が飛んできて、「ぎゃっ」と叫びました。', exId: 'Tiba-tiba serangga terbang mendekat dan saya berteriak “Aaa!”' },
+      { jp: 'わっ', kana: 'わっ', id: 'Wah! atau Aduh!', exJp: 'わっ、びっくりした！急に脅かさないでよ。', exId: 'Wah, kaget aku! Jangan mengagetkan tiba-tiba dong.' },
+      { jp: 'うわっ', kana: 'うわっ', id: 'Wow! atau Aduh!', exJp: 'うわっ、外はすごい大雨だ！', exId: 'Wow, di luar hujan deras sekali!' },
+      { jp: 'お元気ですか', kana: 'おげんきですか', id: 'Apa kabar? atau Apa Anda baik-baik saja?', exJp: 'ご両親はお元気ですか。よろしくお伝えください。', exId: 'Apa kabar orang tua Anda? Tolong sampaikan salam saya.' },
+      { jp: 'おっしゃる通り', kana: 'おっしゃるとおり', id: 'Seperti yang Anda katakan. atau Betul sekali.', exJp: '部長のおっしゃる通り、早めの対応が必要です。', exId: 'Seperti yang Anda katakan, penanganan lebih awal diperlukan.' },
+      { jp: 'どうもありがとうございます', kana: 'どうもありがとうございます', id: 'Terima kasih banyak atau Terima kasih sekali.', exJp: 'ご親切に教えていただき、どうもありがとうございます。', exId: 'Terima kasih banyak sudah memberi tahu dengan ramah.' },
+      { jp: '申し訳ありません', kana: 'もうしわけありません', id: 'Mohon maaf atau Saya sangat menyesal.', exJp: 'お待たせしてしまい、申し訳ありません。', exId: 'Mohon maaf karena telah membuat Anda menunggu.' },
+      { jp: 'ご迷惑をおかけします', kana: 'ごめいわくをおかけします', id: 'Mohon maaf telah mengganggu Anda.', exJp: 'いつもご迷惑をおかけしてすみません。', exId: 'Mohon maaf telah mengganggu Anda selama ini.' },
+      { jp: 'さようなら', kana: 'さようなら', id: 'Selamat tinggal.', exJp: '先生、さようなら。また来週よろしくお願いします。', exId: 'Selamat tinggal, Guru. Mohon bantuannya lagi minggu depan.' },
+      { jp: 'いってらっしゃい', kana: 'いってらっしゃい', id: 'Selamat jalan atau Hati-hati di jalan.', exJp: '気をつけて、いってらっしゃい！', exId: 'Hati-hati di jalan, selamat jalan!' },
+      { jp: 'よろしくお願いいたします', kana: 'よろしくおねがいいたします', id: 'Mohon bantuannya atau Harap bekerja sama.', exJp: '今後ともよろしくお願いいたします。', exId: 'Mohon bantuannya dan harap bekerja sama untuk ke depannya.' },
+      { jp: 'なんでもない', kana: 'なんでもない', id: 'Tidak masalah atau Tidak ada apa-apa.', exJp: '「何か言った？」「ううん、なんでもないよ。」', exId: '“Kamu bilang sesuatu?” “Nggak, tidak ada apa-apa kok.”' },
+      { jp: 'わかりますか', kana: 'わかりますか', id: 'Apakah Anda mengerti? atau Paham?', exJp: 'この漢字の読み方がわかりますか。', exId: 'Apakah Anda mengerti cara baca kanji ini?' },
+      { jp: 'ご自由に', kana: 'ごじゆうに', id: 'Silakan bebas atau Silakan lakukan apa saja.', exJp: 'パンフレットはご自由にお取りください。', exId: 'Silakan bebas mengambil brosur.' },
+      { jp: 'その通り', kana: 'そのとおり', id: 'Benar sekali. atau Seperti itu.', exJp: 'その通りです。よく分かりましたね。', exId: 'Benar sekali. Kamu memahaminya dengan baik ya.' },
+    ];
+
+    const EXTRA_IRODORI_HYOUGEN = [
+      { jp: 'たしかにねえ', kana: 'たしかにねえ', id: 'Tentu saja atau Memang benar.', exJp: 'たしかにねえ、今日は特に暑いよね。', exId: 'Memang benar ya, hari ini panas sekali ya.' },
+      { jp: 'ご確認ください', kana: 'ごかくにんください', id: 'Silakan periksa atau Harap konfirmasi.', exJp: 'お送りした書類をご確認ください。', exId: 'Silakan periksa dokumen yang telah kami kirimkan.' },
+      { jp: 'お気をつけて', kana: 'おきをつけて', id: 'Hati-hati atau Semoga selamat sampai tujuan.', exJp: '道がすべるので、お気をつけてお帰りください。', exId: 'Karena jalannya licin, hati-hati pulangnya ya.' },
+      { jp: 'どうも', kana: 'どうも', id: 'Terima kasih atau Permisi.', exJp: 'いつもどうもありがとう。', exId: 'Terima kasih banyak ya selama ini.' },
+      { jp: 'ご覧ください (ごらんください)', kana: 'ごらんください', id: 'Silakan lihat atau Harap lihat.', exJp: 'こちらをご覧ください。詳しい案内があります。', exId: 'Silakan lihat ke sini. Ada panduan lengkapnya.' },
+      { jp: 'しっかり', kana: 'しっかり', id: 'Dengan hati-hati atau Dengan serius.', exJp: '説明をしっかり聞いてメモを取りましょう。', exId: 'Dengarkan penjelasan dengan serius dan catatlah.' },
+      { jp: 'ご協力ください', kana: 'ごきょうりょくください', id: 'Tolong bantu saya atau Silakan bekerja sama.', exJp: 'アンケートにご協力ください。', exId: 'Silakan bekerja sama mengisi survei ini.' },
+      { jp: 'ご希望に', kana: 'ごきぼうに', id: 'Sesuaikan dengan keinginan Anda.', exJp: 'ご希望に合わせて日程を調整します。', exId: 'Kami akan menyesuaikan jadwal sesuai keinginan Anda.' },
+      { jp: 'お気軽に', kana: 'おきがるに', id: 'Silakan tanpa ragu atau Jangan sungkan.', exJp: 'わからないことはお気軽にご質問ください。', exId: 'Jika ada yang tidak dimengerti, silakan bertanya tanpa ragu.' },
+      { jp: 'ようこそ', kana: 'ようこそ', id: 'Selamat datang atau Selamat datang di sini.', exJp: '日本へようこそ！楽しい旅になりますように。', exId: 'Selamat datang di Jepang! Semoga perjalanannya menyenangkan.' },
+    ];
+
+    const HYOUGEN_CARDS = [...BASE_HYOUGEN_CARDS, ...EXTRA_IRODORI_HYOUGEN].map((c) => ({
+      ...c,
+      tag: 'Hyougen',
+    }));
+
+    const KATA_KERJA_CARDS = [
+      { jp: 'いる', kana: 'いる', id: 'Ada (Benda Hidup)', exJp: '公園にたくさんの子どもがいます。', exId: 'Di taman ada banyak anak kecil.' },
+      { jp: '有る', kana: 'ある', id: 'Ada (Benda Mati)', exJp: 'かばんの中に傘があります。', exId: 'Di dalam tas ada payung.' },
+      { jp: '起きる', kana: 'おきる', id: 'Bangun Tidur', exJp: '毎朝6時に起きます。', exId: 'Setiap pagi saya bangun tidur jam 6.' },
+      { jp: '寝る', kana: 'ねる', id: 'Tidur', exJp: '夜は11時に寝ます。', exId: 'Malam hari saya tidur jam 11.' },
+      { jp: '働く', kana: 'はたらく', id: 'Bekerja', exJp: '東京の会社で働いています。', exId: 'Saya bekerja di perusahaan di Tokyo.' },
+      { jp: '仕事する', kana: 'しごとする', id: 'Bekerja (melakukan pekerjaan)', exJp: '土曜日も少し仕事します。', exId: 'Hari Sabtu juga saya melakukan pekerjaan sebentar.' },
+      { jp: '休む', kana: 'やすむ', id: 'Istirahat / Libur', exJp: '体調が悪いので今日は休みます。', exId: 'Karena kondisi badan kurang baik, hari ini saya libur.' },
+      { jp: '休憩する', kana: 'きゅうけいする', id: 'Istirahat (sebentar)', exJp: '15分ぐらい休憩しましょう。', exId: 'Mari istirahat sebentar sekitar 15 menit.' },
+      { jp: '欠勤する', kana: 'けっきんする', id: 'Absen kerja', exJp: '熱が出たので欠勤します。', exId: 'Karena demam, saya absen kerja.' },
+      { jp: '欠席する', kana: 'けっせきする', id: 'Absen Acara', exJp: '用事があって会議を欠席します。', exId: 'Karena ada keperluan, saya absen dari acara rapat.' },
+      { jp: '来る', kana: 'くる', id: 'Datang', exJp: '友達が家に遊びに来ます。', exId: 'Teman datang bermain ke rumah.' },
+      { jp: '行く', kana: 'いく', id: 'Pergi', exJp: '週末に京都へ行きます。', exId: 'Akhir pekan ini saya pergi ke Kyoto.' },
+      { jp: '帰る', kana: 'かえる', id: 'Pulang', exJp: '6時に仕事が終わって帰ります。', exId: 'Pekerjaan selesai jam 6 lalu saya pulang.' },
+      { jp: '出かける', kana: 'でかける', id: 'Keluar Tempat / keluar rumah', exJp: '今から買い物に出かけます。', exId: 'Mulai sekarang saya keluar rumah untuk berbelanja.' },
+      { jp: '戻る', kana: 'もどる', id: 'Kembali (Arah)', exJp: '3時までにオフィスへ戻ります。', exId: 'Saya akan kembali ke kantor sebelum jam 3.' },
+      { jp: '住む', kana: 'すむ', id: 'Tinggal', exJp: '横浜に3年間住んでいます。', exId: 'Saya tinggal di Yokohama selama 3 tahun.' },
+      { jp: '泊まる', kana: 'とまる', id: 'Menginap', exJp: '今夜は駅前のホテルに泊まります。', exId: 'Malam ini saya menginap di hotel depan stasiun.' },
+      { jp: '止まる', kana: 'とまる', id: 'Berhenti / Stop', exJp: 'この電車は次の駅に止まります。', exId: 'Kereta ini berhenti di stasiun berikutnya.' },
+      { jp: '着く', kana: 'つく', id: 'Tiba 1', exJp: 'もうすぐ空港に着きます。', exId: 'Sebentar lagi tiba di bandara.' },
+      { jp: '到着する', kana: 'とうちゃくする', id: 'Tiba 2', exJp: '飛行機は定刻に到着しました。', exId: 'Pesawat telah tiba tepat waktu.' },
+      { jp: 'かかる', kana: 'かかる', id: 'Memerlukan Waktu', exJp: '駅まで歩いて10分かかります。', exId: 'Jalan kaki ke stasiun memerlukan waktu 10 menit.' },
+      { jp: '持つ', kana: 'もつ', id: 'Membawa/Memiliki', exJp: '重い荷物を持ちましょうか。', exId: 'Boleh saya bawakan barang yang berat itu?' },
+      { jp: '持って来る', kana: 'もってくる', id: 'Membawa Datang', exJp: '明日、パスポートを持って来てください。', exId: 'Besok tolong bawa datang paspor Anda.' },
+      { jp: '持って行く', kana: 'もっていく', id: 'Membawa Pergi', exJp: '雨が降りそうだから傘を持って行きます。', exId: 'Karena sepertinya akan hujan, saya bawa pergi payung.' },
+      { jp: '飲む', kana: 'のむ', id: 'Minum', exJp: '毎朝温かいお茶を飲みます。', exId: 'Setiap pagi saya minum teh hangat.' },
+      { jp: '食べる', kana: 'たべる', id: 'Makan', exJp: '食堂で昼ごはんを食べます。', exId: 'Saya makan siang di kantin.' },
+      { jp: '食事する', kana: 'しょくじする', id: 'Makan Besar / makan bersama', exJp: '今晩、家族とレストランで食事します。', exId: 'Malam ini saya makan bersama keluarga di restoran.' },
+      { jp: '吸う', kana: 'すう', id: 'Merokok', exJp: 'ここでタバコを吸わないでください。', exId: 'Tolong jangan merokok di sini.' },
+      { jp: '注文する', kana: 'ちゅうもんする', id: 'Order / Memesan', exJp: 'ラーメンと餃子を注文しました。', exId: 'Saya memesan ramen dan gyoza.' },
+      { jp: '予約する', kana: 'よやくする', id: 'Reservasi / P.O', exJp: '土曜日のレストランを予約しました。', exId: 'Saya sudah mereservasi restoran untuk hari Sabtu.' },
+      { jp: '売る', kana: 'うる', id: 'Menjual', exJp: 'あの店で新鮮な野菜を売っています。', exId: 'Di toko itu menjual sayuran segar.' },
+      { jp: '買う', kana: 'かう', id: 'Membeli', exJp: 'スーパーで牛乳とパンを買います。', exId: 'Saya membeli susu dan roti di supermarket.' },
+      { jp: '払う', kana: 'はらう', id: 'Membayar', exJp: 'レジで現金で払いました。', exId: 'Saya membayar dengan uang tunai di kasir.' },
+      { jp: '変える', kana: 'かえる', id: 'Menukar/Mengubah', exJp: '予定を来週に変えました。', exId: 'Saya mengubah jadwalnya ke minggu depan.' },
+      { jp: '交換する', kana: 'こうかんする', id: 'Menukar (Mesin)', exJp: '古い電池を新しいのと交換します。', exId: 'Saya menukar baterai lama dengan yang baru.' },
+      { jp: 'あげる', kana: 'あげる', id: 'Memberi', exJp: '母の誕生日に花をあげました。', exId: 'Saya memberi bunga di hari ulang tahun ibu.' },
+      { jp: '貰う', kana: 'もらう', id: 'Menerima', exJp: '友達から日本のお土産を貰いました。', exId: 'Saya menerima oleh-oleh Jepang dari teman.' },
+      { jp: '借りる', kana: 'かりる', id: 'Meminjam', exJp: '図書館で日本語の本を借りました。', exId: 'Saya meminjam buku bahasa Jepang di perpustakaan.' },
+      { jp: '貸す', kana: 'かす', id: 'Meminjamkan', exJp: '友達に傘を貸してあげました。', exId: 'Saya meminjamkan payung kepada teman.' },
+      { jp: '返す', kana: 'かえす', id: 'Mengembalikan', exJp: '来週までに本を返してください。', exId: 'Tolong kembalikan bukunya sebelum minggu depan.' },
+      { jp: '送る', kana: 'おくる', id: 'Mengirim (barang)', exJp: '実家に荷物を送りました。', exId: 'Saya mengirimkan barang ke kampung halaman.' },
+      { jp: '使う', kana: 'つかう', id: 'Menggunakan 1', exJp: 'このパソコンを毎日使います。', exId: 'Saya menggunakan komputer ini setiap hari.' },
+      { jp: '使用する', kana: 'しようする', id: 'Menggunakan 2', exJp: '作業前に安全具を使用してください。', exId: 'Harap gunakan alat pengaman sebelum bekerja.' },
+      { jp: '旅行する', kana: 'りょこうする', id: 'Pariwisata / berwisata', exJp: '夏休みに北海道へ旅行します。', exId: 'Saat liburan musim panas saya berwisata ke Hokkaido.' },
+      { jp: '散歩する', kana: 'さんぽする', id: 'Jalan - Jalan', exJp: '夕方に公園を散歩します。', exId: 'Pada sore hari saya jalan-jalan di taman.' },
+      { jp: '歩く', kana: 'あるく', id: 'Berjalan', exJp: '家から駅まで歩いて行きます。', exId: 'Dari rumah ke stasiun saya pergi dengan berjalan.' },
+      { jp: '走る', kana: 'はしる', id: 'Berlari', exJp: '毎朝グラウンドを走ります。', exId: 'Setiap pagi saya berlari mengelilingi lapangan.' },
+      { jp: '遊ぶ', kana: 'あそぶ', id: 'Bermain', exJp: '日曜日に友達と遊びます。', exId: 'Hari Minggu saya bermain bersama teman.' },
+      { jp: '急ぐ', kana: 'いそぐ', id: 'Terburu-buru / tergesa-gesa', exJp: '電車に遅れそうなので急ぎます。', exId: 'Karena hampir ketinggalan kereta, saya terburu-buru.' },
+      { jp: '待つ', kana: 'まつ', id: 'Menunggu', exJp: '改札の前で10分待ちました。', exId: 'Saya menunggu 10 menit di depan pintu tiket.' },
+      { jp: '運転する', kana: 'うんてんする', id: 'Mengemudi', exJp: '父は毎日車を運転します。', exId: 'Ayah mengemudi mobil setiap hari.' },
+      { jp: '引く', kana: 'ひく', id: 'Menarik 1', exJp: 'ドアを押さずに引いてください。', exId: 'Jangan didorong, tolong tarik pintunya.' },
+      { jp: '引っ張る', kana: 'ひっぱる', id: 'Menarik 2', exJp: 'ロープを強く引っ張りました。', exId: 'Saya menarik tali dengan kuat.' },
+      { jp: '勉強する', kana: 'べんきょうする', id: 'Belajar', exJp: '毎日1時間日本語を勉強します。', exId: 'Setiap hari saya belajar bahasa Jepang 1 jam.' },
+      { jp: '習う', kana: 'ならう', id: 'Belajar (kepada)', exJp: '先生に正しい発音を習います。', exId: 'Saya belajar pelafalan yang benar kepada guru.' },
+      { jp: '教える', kana: 'おしえる', id: 'Mengajarkan', exJp: '後輩に仕事のやり方を教えます。', exId: 'Saya mengajarkan cara kerja kepada junior.' },
+      { jp: '説明する', kana: 'せつめいする', id: 'Menjelaskan', exJp: 'ルールをわかりやすく説明します。', exId: 'Saya menjelaskan peraturannya agar mudah dipahami.' },
+      { jp: '始める', kana: 'はじめる', id: 'Memulai', exJp: '9時から会議を始めます。', exId: 'Rapat dimulai jam 9.' },
+      { jp: '終わる', kana: 'おわる', id: 'Selesai', exJp: '授業は3時に終わります。', exId: 'Pelajaran selesai jam 3.' },
+      { jp: '出来上がる', kana: 'できあがる', id: 'Selesai / jadi', exJp: 'おいしい料理が出来上がりました。', exId: 'Masakan yang lezat sudah jadi.' },
+      { jp: '出来る', kana: 'できる', id: 'Jadi/Bisa/Selesai', exJp: '日本語が少し話せるようになりました。', exId: 'Saya sudah bisa berbicara bahasa Jepang sedikit.' },
+      { jp: '読む', kana: 'よむ', id: 'Membaca', exJp: '寝る前に本を読みます。', exId: 'Sebelum tidur saya membaca buku.' },
+      { jp: '書く', kana: 'かく', id: 'Menulis', exJp: 'ノートにメモを書きます。', exId: 'Saya menulis catatan di buku tulis.' },
+      { jp: '消す', kana: 'けす', id: 'Menghapus / memadamkan', exJp: '部屋を出るとき電気を消します。', exId: 'Saat keluar kamar saya mematikan lampu.' },
+      { jp: 'つける', kana: 'つける', id: 'Menyalakan', exJp: '暗いのでライトをつけます。', exId: 'Karena gelap, saya menyalakan lampu.' },
+      { jp: '聞く', kana: 'きく', id: 'Mendengar / Bertanya', exJp: '先生に質問を聞きます。', exId: 'Saya bertanya/mendengarkan kepada guru.' },
+      { jp: '質問する', kana: 'しつもんする', id: 'Bertanya 1', exJp: 'わからない点を先生に質問します。', exId: 'Saya bertanya bagian yang tidak dimengerti kepada guru.' },
+      { jp: '依頼する', kana: 'いらいする', id: 'Bertanya (mengandalkan) 2', exJp: '専門家に調査を依頼しました。', exId: 'Saya meminta/mengandalkan pakar untuk melakukan penyelidikan.' },
+      { jp: '注意する', kana: 'ちゅういする', id: 'Memperhatikan', exJp: '足元によく注意してください。', exId: 'Tolong perhatikan langkah kaki dengan baik.' },
+      { jp: '聞こえる', kana: 'きこえる', id: 'Kedengaran', exJp: '遠くから電車の音が聞こえます。', exId: 'Dari jauh terdengar suara kereta.' },
+      { jp: '覚える', kana: 'おぼえる', id: 'Mengingat / ingat', exJp: '新しい言葉を毎日覚えます。', exId: 'Setiap hari saya mengingat kosakata baru.' },
+      { jp: '忘れる', kana: 'わすれる', id: 'Lupa / melupakan', exJp: '傘を電車に忘れました。', exId: 'Saya lupa membawa/meninggalkan payung di kereta.' },
+      { jp: '分かる', kana: 'わかる', id: 'Mengerti', exJp: 'その説明でよく分かりました。', exId: 'Dengan penjelasan itu saya mengerti dengan jelas.' },
+      { jp: 'ばかする', kana: 'ばかする', id: 'Bodoh', exJp: '人のことをばかにしてはいけません。', exId: 'Jangan meremehkan atau mempermainkan orang lain.' },
+      { jp: '考える', kana: 'かんがえる', id: 'Berfikir', exJp: '休みの予定をよく考えます。', exId: 'Saya memikirkan rencana liburan dengan matang.' },
+      { jp: '思う', kana: 'おもう', id: 'Mengira - ngira', exJp: '明日はいい天気だと思います。', exId: 'Saya kira besok cuacanya akan cerah.' },
+      { jp: '判断する', kana: 'はんだんする', id: 'Menganggap, beranggapan', exJp: '状況を見て自分で判断します。', exId: 'Saya menilai/menganggap berdasarkan melihat situasi.' },
+      { jp: 'まとめする', kana: 'まとめする', id: 'Menyimpulkan', exJp: '最後に今日のポイントをまとめます。', exId: 'Di akhir saya menyimpulkan poin-poin hari ini.' },
+      { jp: '見る', kana: 'みる', id: 'Melihat', exJp: '休日に映画を見ます。', exId: 'Di hari libur saya menonton/melihat film.' },
+      { jp: '見える', kana: 'みえる', id: 'Terlihat / kelihatan', exJp: '窓から富士山が見えます。', exId: 'Dari jendela terlihat Gunung Fuji.' },
+      { jp: '見せる', kana: 'みせる', id: 'Memperlihatkan', exJp: '撮った写真を見せてください。', exId: 'Tolong perlihatkan foto yang sudah diambil.' },
+      { jp: '調べる', kana: 'しらべる', id: 'Memeriksa', exJp: '電車を乗る前に時間を調べます。', exId: 'Sebelum naik kereta saya memeriksa jadwal waktunya.' },
+      { jp: '確認する', kana: 'かくにんする', id: 'Menegaskan kembali', exJp: '出発前に持ち物を確認します。', exId: 'Sebelum berangkat saya menegaskan kembali barang bawaan.' },
+      { jp: 'やり直す', kana: 'やりなおす', id: 'Perbaikan Kesalahan', exJp: '計算を間違えたのでやり直します。', exId: 'Karena salah hitung, saya mengulang perbaikan kesalahan.' },
+      { jp: '対策する', kana: 'たいさくする', id: 'Tindakan Perbaikan', exJp: '雨の日に備えて対策します。', exId: 'Saya melakukan tindakan perbaikan/antisipasi menghadapi hari hujan.' },
+      { jp: '摂る', kana: 'とる', id: 'Mengambil', exJp: '野菜をたくさん摂るようにしています。', exId: 'Saya berusaha mengambil/mengonsumsi banyak sayuran.' },
+      { jp: '捨てる', kana: 'すてる', id: 'Membuang', exJp: '燃えるごみを朝捨てました。', exId: 'Saya membuang sampah yang bisa terbakar di pagi hari.' },
+      { jp: '縛る', kana: 'しばる', id: 'Mengikat', exJp: '古新聞をひもで縛ります。', exId: 'Saya mengikat koran bekas dengan tali.' },
+      { jp: '組み立てる', kana: 'くみたてる', id: 'Merakit', exJp: '説明書を見て棚を組み立てます。', exId: 'Saya merakit rak sambil melihat buku petunjuk.' },
+      { jp: '切る', kana: 'きる', id: 'Memotong', exJp: '包丁で野菜を切ります。', exId: 'Saya memotong sayuran dengan pisau dapur.' },
+      { jp: '作る', kana: 'つくる', id: 'Membuat 1', exJp: '週末にカレーを作ります。', exId: 'Akhir pekan ini saya membuat kari.' },
+      { jp: '作成する', kana: 'さくせいする', id: 'Membuat 2', exJp: 'パソコンで報告書を作成します。', exId: 'Saya membuat laporan menggunakan komputer.' },
+      { jp: '手伝う', kana: 'てつだう', id: 'Membantu', exJp: '母の家事を手伝います。', exId: 'Saya membantu pekerjaan rumah ibu.' },
+      { jp: '殺す', kana: 'ころす', id: 'Membunuh', exJp: '害虫を殺すスプレーを使いました。', exId: 'Menggunakan semprotan pembasmi/membunuh hama.' },
+      { jp: '死ぬ', kana: 'しぬ', id: 'Meninggal', exJp: '花に水をあげないと枯れて死んでしまいます。', exId: 'Kalau bunga tidak disiram air, ia akan layu dan mati.' },
+      { jp: '開ける', kana: 'あける', id: 'Membuka', exJp: '暑いので窓を開けます。', exId: 'Karena panas, saya membuka jendela.' },
+      { jp: '閉める', kana: 'しめる', id: 'Menutup', exJp: '出かける前にドアを閉めます。', exId: 'Sebelum keluar rumah saya menutup pintu.' },
+      { jp: 'つく', kana: 'つく', id: 'Menyala / nyala', exJp: 'スイッチを押すと電気がつきます。', exId: 'Saat menekan sakelar, lampunya menyala.' },
+      { jp: '止める', kana: 'とめる', id: 'Mematikan/menghentikan', exJp: '音が大きいのでテレビを止めます。', exId: 'Karena suaranya keras, saya mematikan/menghentikan TV.' },
+      { jp: '練習する', kana: 'れんしゅうする', id: 'Berlatih', exJp: '発表の前に何度も練習します。', exId: 'Sebelum presentasi saya berlatih berkali-kali.' },
+      { jp: '直す', kana: 'なおす', id: 'Memperbaiki 1', exJp: '壊れた自転車を直しました。', exId: 'Saya memperbaiki sepeda yang rusak.' },
+      { jp: '修理する', kana: 'しゅうりする', id: 'Memperbaiki (Mesin) 2', exJp: 'エアコンが動かないので修理します。', exId: 'Karena AC tidak menyala, mesinnya diperbaiki.' },
+      { jp: '壊れる', kana: 'こわれる', id: 'Rusak 1', exJp: 'スマホの画面が壊れました。', exId: 'Layar ponsel rusak.' },
+      { jp: '故障する', kana: 'こしょうする', id: 'Rusak (mesin) 2', exJp: 'エレベーターが故障しました。', exId: 'Lift mengalami kerusakan mesin.' },
+      { jp: '分解する', kana: 'ぶんかいする', id: 'Membongkar', exJp: '掃除のために部品を分解します。', exId: 'Demi membersihkan, komponennya dibongkar.' },
+      { jp: '分析する', kana: 'ぶんせきする', id: 'Menganalisa', exJp: '売上のデータを分析します。', exId: 'Saya menganalisis data penjualan.' },
+      { jp: '操作する', kana: 'そうさする', id: 'Mengoperasikan', exJp: '新しい機械を慎重に操作します。', exId: 'Saya mengoperasikan mesin baru dengan hati-hati.' },
+      { jp: '工程する', kana: 'こうていする', id: 'Melakukan Proses', exJp: '製品を作る工程を確認します。', exId: 'Memeriksa proses pengerjaan pembuatan produk.' },
+      { jp: '動く', kana: 'うごく', id: 'Bergerak', exJp: '時計の針が動いています。', exId: 'Jarum jam sedang bergerak.' },
+      { jp: '回転する', kana: 'かいてんする', id: 'Berputar', exJp: '洗濯機のドラムが回転します。', exId: 'Tabung mesin cuci berputar.' },
+      { jp: '調整する', kana: 'ちょうせいする', id: 'Mengatur/ Menyetting', exJp: '椅子の高さを調整します。', exId: 'Saya mengatur tinggi kursi.' },
+      { jp: '設定する', kana: 'せっていする', id: 'Menetapkan (jadwal)', exJp: '目覚ましを6時に設定します。', exId: 'Saya menetapkan alarm di jam 6.' },
+      { jp: '準備する', kana: 'じゅんびする', id: 'Mempersiapkan', exJp: '旅行の前に荷物を準備します。', exId: 'Sebelum berwisata saya mempersiapkan barang bawaan.' },
+      { jp: '用意する', kana: 'よういする', id: 'Menyiapkan / menyediakan', exJp: '会議室に飲み物を用意しました。', exId: 'Saya sudah menyiapkan minuman di ruang rapat.' },
+      { jp: '発見する', kana: 'はっけんする', id: 'Menemukan 1', exJp: '新しい方法をやっと発見しました。', exId: 'Akhirnya saya menemukan metode baru.' },
+      { jp: 'みつける', kana: 'みつける', id: 'Menemukan 2', exJp: '公園で鍵を見つけました。', exId: 'Saya menemukan kunci di taman.' },
+      { jp: '掃除する', kana: 'そうじする', id: 'Bersih - Bersih / membersihkan', exJp: '週末に部屋を掃除します。', exId: 'Akhir pekan ini saya membersihkan kamar.' },
+      { jp: '片付ける', kana: 'かたづける', id: 'Beres - Beres / membereskan', exJp: '食べたあと机の上を片付けます。', exId: 'Setelah makan saya membereskan bagian atas meja.' },
+      { jp: '洗濯する', kana: 'せんたくする', id: 'Mencuci (Kain/pakaian)', exJp: '天気がいいので洗濯します。', exId: 'Karena cuacanya bagus, saya mencuci pakaian.' },
+      { jp: '洗う', kana: 'あらう', id: 'Mencuci (Barang)', exJp: 'ご飯の前に手を洗います。', exId: 'Sebelum makan saya mencuci tangan.' },
+      { jp: '拭く', kana: 'ふく', id: 'Mengelap', exJp: '濡れたテーブルを布巾で拭きます。', exId: 'Saya mengelap meja yang basah dengan kain lap.' },
+      { jp: '磨く', kana: 'みがく', id: 'Menggosok', exJp: '毎食後に歯を磨きます。', exId: 'Saya menggosok gigi setelah setiap makan.' },
+      { jp: '歌う', kana: 'うたう', id: 'Menyanyi / bernyanyi', exJp: 'カラオケで好きな歌を歌います。', exId: 'Saya menyanyikan lagu kesukaan di karaoke.' },
+      { jp: '泳ぐ', kana: 'およぐ', id: 'Berenang', exJp: '夏にプールで泳ぎます。', exId: 'Di musim panas saya berenang di kolam renang.' },
+      { jp: '登る', kana: 'のぼる', id: 'Mendaki', exJp: '秋に高い山に登りました。', exId: 'Di musim gugur saya mendaki gunung yang tinggi.' },
+      { jp: '止める', kana: 'やめる', id: 'Diam/Resign/stop', exJp: '雨が降ってきたので散歩をやめます。', exId: 'Karena hujan mulai turun, saya berhenti jalan-jalan.' },
+      { jp: '渡る', kana: 'わたる', id: 'Menyeberang', exJp: '信号が青になったら道を渡ります。', exId: 'Setelah lampu penyeberangan hijau, saya menyeberang jalan.' },
+      { jp: '曲げる', kana: 'まげる', id: 'Membengkokkan / menekuk', exJp: '膝を少し曲げてしゃがみます。', exId: 'Saya menekuk lutut sedikit lalu berjongkok.' },
+      { jp: '曲がる', kana: 'まがる', id: 'Belok', exJp: '次の交差点を右に曲がってください。', exId: 'Silakan belok ke kanan di perempatan berikutnya.' },
+      { jp: '浴びる', kana: 'あびる', id: 'Mandi 1', exJp: '朝起きてシャワーを浴びます。', exId: 'Bangun pagi saya mandi pancuran (shower).' },
+      { jp: 'お風呂に入る', kana: 'おふろにはいる', id: 'Mandi 2', exJp: '寝る前にお風呂に入ります。', exId: 'Sebelum tidur saya mandi berendam.' },
+      { jp: '入浴する', kana: 'にゅうよくする', id: 'Mandi (berendam ) 3', exJp: '温泉でゆっくり入浴しました。', exId: 'Saya berendam mandi di pemandian air panas dengan santai.' },
+      { jp: '入る', kana: 'はいる', id: 'Masuk', exJp: '教室に入るときノックします。', exId: 'Saat masuk ruang kelas saya mengetuk pintu.' },
+      { jp: '出る', kana: 'でる', id: 'Keluar', exJp: '8時に家を出ます。', exId: 'Saya keluar rumah jam 8.' },
