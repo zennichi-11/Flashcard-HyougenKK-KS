@@ -717,3 +717,414 @@
       { jp: '入浴する', kana: 'にゅうよくする', id: 'Mandi (berendam ) 3', exJp: '温泉でゆっくり入浴しました。', exId: 'Saya berendam mandi di pemandian air panas dengan santai.' },
       { jp: '入る', kana: 'はいる', id: 'Masuk', exJp: '教室に入るときノックします。', exId: 'Saat masuk ruang kelas saya mengetuk pintu.' },
       { jp: '出る', kana: 'でる', id: 'Keluar', exJp: '8時に家を出ます。', exId: 'Saya keluar rumah jam 8.' },
+    ].map((c) => ({
+      ...c,
+      tag: 'Kata Kerja',
+    }));
+
+    const KATA_SIFAT_CARDS = [];
+
+    const THEMES = {
+      hyougen: {
+        key: 'hyougen',
+        label: 'Hyougen',
+        countElId: 'count-hyougen',
+        cards: HYOUGEN_CARDS,
+      },
+      'kata-kerja': {
+        key: 'kata-kerja',
+        label: 'Kata Kerja',
+        countElId: 'count-kata-kerja',
+        cards: KATA_KERJA_CARDS,
+      },
+      'kata-sifat': {
+        key: 'kata-sifat',
+        label: 'Kata Sifat',
+        countElId: 'count-kata-sifat',
+        cards: KATA_SIFAT_CARDS,
+      },
+    };
+
+    /**
+     * =========================================================================
+     * 2. STATE & LOGIKA SESI FLASHCARD
+     * =========================================================================
+     */
+
+    const DIRECTIONS = ['jp-id', 'id-jp', 'mix'];
+
+    const state = {
+      themeKey: 'hyougen',
+      direction: 'jp-id',
+      queue: [],
+      history: [],
+      masteredIds: new Set(),
+      isFlipped: false,
+      currentCardDir: 'jp-id',
+    };
+
+    const el = {
+      homeView: document.getElementById('home-view'),
+      studyView: document.getElementById('study-view'),
+      completeView: document.getElementById('complete-view'),
+      topControls: document.getElementById('top-controls'),
+      btnHome: document.getElementById('btn-home'),
+      btnDirectionCycle: document.getElementById('btn-direction-cycle'),
+      btnShuffle: document.getElementById('btn-shuffle'),
+      btnBackThemes: document.getElementById('btn-back-themes'),
+      toast: document.getElementById('toast'),
+      activeThemeName: document.getElementById('active-theme-name'),
+      masteredBadge: document.getElementById('mastered-badge'),
+      progressCounter: document.getElementById('progress-counter'),
+      emptyThemeBox: document.getElementById('empty-theme-box'),
+      emptyThemeTitle: document.getElementById('empty-theme-title'),
+      btnSwitchHyougen: document.getElementById('btn-switch-hyougen'),
+      btnSwitchKk: document.getElementById('btn-switch-kk'),
+      cardStage: document.getElementById('card-stage'),
+      flashcard: document.getElementById('flashcard'),
+      cardSubtag: document.getElementById('card-subtag'),
+      frontDirTag: document.getElementById('front-dir-tag'),
+      frontText: document.getElementById('front-text'),
+      backSubtag: document.getElementById('back-subtag'),
+      backDirTag: document.getElementById('back-dir-tag'),
+      backMain: document.getElementById('back-main'),
+      backReading: document.getElementById('back-reading'),
+      exampleJp: document.getElementById('example-jp'),
+      exampleId: document.getElementById('example-id'),
+      studyControls: document.getElementById('study-controls'),
+      btnRagu: document.getElementById('btn-ragu'),
+      btnHafal: document.getElementById('btn-hafal'),
+      btnPrev: document.getElementById('btn-prev'),
+      btnNext: document.getElementById('btn-next'),
+      completeSummary: document.getElementById('complete-summary'),
+      btnRestart: document.getElementById('btn-restart'),
+      btnCompleteThemes: document.getElementById('btn-complete-themes'),
+    };
+
+    let toastTimer = null;
+    function showToast(message) {
+      el.toast.textContent = message;
+      el.toast.classList.remove('opacity-0');
+      el.toast.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.remove('opacity-100');
+        el.toast.classList.add('opacity-0');
+      }, 1700);
+    }
+
+    function formatDirectionLabel(dir) {
+      if (dir === 'jp-id') return 'JP → ID';
+      if (dir === 'id-jp') return 'ID → JP';
+      return 'Acak';
+    }
+
+    function updateThemeCounts() {
+      Object.values(THEMES).forEach((theme) => {
+        const countEl = document.getElementById(theme.countElId);
+        if (countEl) {
+          countEl.textContent = `${theme.cards.length} kartu`;
+        }
+      });
+    }
+
+    function syncDirectionUI() {
+      document.querySelectorAll('.dir-pill').forEach((pill) => {
+        const active = pill.dataset.dir === state.direction;
+        pill.className = active
+          ? 'dir-pill rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition'
+          : 'dir-pill rounded-xl px-4 py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900';
+      });
+      el.btnDirectionCycle.textContent = formatDirectionLabel(state.direction);
+    }
+
+    function showScreen(screenName) {
+      el.homeView.classList.add('hidden');
+      el.studyView.classList.add('hidden');
+      el.completeView.classList.add('hidden');
+      el.topControls.classList.add('hidden');
+      el.topControls.classList.remove('flex');
+
+      if (screenName === 'home') {
+        el.homeView.classList.remove('hidden');
+      } else if (screenName === 'study') {
+        el.studyView.classList.remove('hidden');
+        el.studyView.classList.add('flex');
+        el.topControls.classList.remove('hidden');
+        el.topControls.classList.add('flex');
+      } else if (screenName === 'complete') {
+        el.completeView.classList.remove('hidden');
+        el.completeView.classList.add('flex');
+        el.topControls.classList.remove('hidden');
+        el.topControls.classList.add('flex');
+      }
+    }
+
+    function shuffleArray(items) {
+      const copy = [...items];
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function resolveCardDirection() {
+      if (state.direction === 'mix') {
+        return Math.random() < 0.5 ? 'jp-id' : 'id-jp';
+      }
+      return state.direction;
+    }
+
+    function setFlipped(flipped) {
+      state.isFlipped = flipped;
+      el.flashcard.classList.toggle('is-flipped', flipped);
+    }
+
+    function startSession(themeKey, { shuffle = false } = {}) {
+      const theme = THEMES[themeKey] || THEMES.hyougen;
+      state.themeKey = theme.key;
+      state.masteredIds = new Set();
+      state.history = [];
+      setFlipped(false);
+
+      const indexedCards = theme.cards.map((card, idx) => ({
+        ...card,
+        uid: `${theme.key}-${idx}`,
+        tag: card.tag || theme.label,
+      }));
+
+      state.queue = shuffle ? shuffleArray(indexedCards) : indexedCards;
+      el.activeThemeName.textContent = theme.label;
+
+      showScreen('study');
+
+      if (state.queue.length === 0) {
+        el.emptyThemeTitle.textContent = theme.label;
+        el.emptyThemeBox.classList.remove('hidden');
+        el.emptyThemeBox.classList.add('flex');
+        el.cardStage.classList.add('hidden');
+        el.studyControls.classList.add('hidden');
+        el.masteredBadge.textContent = 'Hafal: 0';
+        el.progressCounter.textContent = '0 / 0';
+        return;
+      }
+
+      el.emptyThemeBox.classList.add('hidden');
+      el.emptyThemeBox.classList.remove('flex');
+      el.cardStage.classList.remove('hidden');
+      el.studyControls.classList.remove('hidden');
+
+      state.currentCardDir = resolveCardDirection();
+      renderCurrentCard();
+    }
+
+    function renderCurrentCard() {
+      const theme = THEMES[state.themeKey];
+      const total = theme.cards.length;
+      const remaining = state.queue.length;
+
+      el.masteredBadge.textContent = `Hafal: ${state.masteredIds.size} / ${total}`;
+
+      if (remaining === 0) {
+        el.completeSummary.textContent = `Semua ${total} kartu di tema ${theme.label} sudah ditandai Hafal.`;
+        showScreen('complete');
+        return;
+      }
+
+      const card = state.queue[0];
+      const currentNumber = Math.min(state.masteredIds.size + 1, total);
+      el.progressCounter.textContent = `${currentNumber} / ${total}`;
+
+      const dir = state.currentCardDir;
+      const isJpToId = dir === 'jp-id';
+
+      el.cardSubtag.textContent = card.tag || theme.label;
+      el.backSubtag.textContent = card.tag || theme.label;
+      el.frontDirTag.textContent = isJpToId ? 'JP' : 'ID';
+      el.backDirTag.textContent = isJpToId ? 'ID' : 'JP';
+
+      if (isJpToId) {
+        el.frontText.textContent = card.jp;
+        el.backMain.textContent = card.id;
+        if (card.kana && card.kana !== card.jp && card.kana !== card.id) {
+          el.backReading.textContent = card.kana;
+          el.backReading.classList.remove('hidden');
+        } else {
+          el.backReading.classList.add('hidden');
+        }
+      } else {
+        el.frontText.textContent = card.id;
+        el.backMain.textContent = card.jp;
+        if (card.kana && card.kana !== card.jp) {
+          el.backReading.textContent = card.kana;
+          el.backReading.classList.remove('hidden');
+        } else {
+          el.backReading.classList.add('hidden');
+        }
+      }
+
+      el.exampleJp.textContent = card.exJp || '';
+      el.exampleId.textContent = card.exId || '';
+
+      el.btnPrev.disabled = state.history.length === 0;
+      el.btnNext.disabled = state.queue.length <= 1;
+    }
+
+    function handleFlip() {
+      if (state.queue.length === 0) return;
+      setFlipped(!state.isFlipped);
+    }
+
+    function handleRagu() {
+      if (state.queue.length === 0) return;
+      state.history.push({
+        queue: state.queue.map((c) => ({ ...c })),
+        masteredIds: new Set(state.masteredIds),
+        cardDir: state.currentCardDir,
+      });
+
+      const current = state.queue.shift();
+      const insertIndex = Math.min(3, state.queue.length);
+      state.queue.splice(insertIndex, 0, current);
+
+      setFlipped(false);
+      state.currentCardDir = resolveCardDirection();
+      renderCurrentCard();
+      showToast('Ditandai Ragu (+3 kartu lagi)');
+    }
+
+    function handleHafal() {
+      if (state.queue.length === 0) return;
+      state.history.push({
+        queue: state.queue.map((c) => ({ ...c })),
+        masteredIds: new Set(state.masteredIds),
+        cardDir: state.currentCardDir,
+      });
+
+      const current = state.queue.shift();
+      state.masteredIds.add(current.uid);
+
+      setFlipped(false);
+      state.currentCardDir = resolveCardDirection();
+      renderCurrentCard();
+      showToast('Ditandai Hafal');
+    }
+
+    function handleNext() {
+      if (state.queue.length <= 1) return;
+      state.history.push({
+        queue: state.queue.map((c) => ({ ...c })),
+        masteredIds: new Set(state.masteredIds),
+        cardDir: state.currentCardDir,
+      });
+
+      const first = state.queue.shift();
+      state.queue.push(first);
+
+      setFlipped(false);
+      state.currentCardDir = resolveCardDirection();
+      renderCurrentCard();
+    }
+
+    function handlePrev() {
+      if (state.history.length === 0) return;
+      const prevSnapshot = state.history.pop();
+      state.queue = prevSnapshot.queue;
+      state.masteredIds = prevSnapshot.masteredIds;
+      state.currentCardDir = prevSnapshot.cardDir;
+
+      setFlipped(false);
+      renderCurrentCard();
+    }
+
+    function handleShuffleActiveQueue() {
+      if (state.queue.length <= 1) return;
+      state.history.push({
+        queue: state.queue.map((c) => ({ ...c })),
+        masteredIds: new Set(state.masteredIds),
+        cardDir: state.currentCardDir,
+      });
+
+      state.queue = shuffleArray(state.queue);
+      setFlipped(false);
+      state.currentCardDir = resolveCardDirection();
+      renderCurrentCard();
+      showToast('Urutan kartu diacak');
+    }
+
+    function cycleDirection() {
+      const idx = DIRECTIONS.indexOf(state.direction);
+      state.direction = DIRECTIONS[(idx + 1) % DIRECTIONS.length];
+      syncDirectionUI();
+      if (!el.studyView.classList.contains('hidden') && state.queue.length > 0) {
+        state.currentCardDir = resolveCardDirection();
+        renderCurrentCard();
+      }
+      showToast(`Arah: ${formatDirectionLabel(state.direction)}`);
+    }
+
+    // Event Listeners
+    document.querySelectorAll('.dir-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        state.direction = pill.dataset.dir;
+        syncDirectionUI();
+      });
+    });
+
+    document.querySelectorAll('.theme-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        startSession(btn.dataset.theme);
+      });
+    });
+
+    el.btnHome.addEventListener('click', () => {
+      setFlipped(false);
+      showScreen('home');
+    });
+
+    el.btnBackThemes.addEventListener('click', () => {
+      setFlipped(false);
+      showScreen('home');
+    });
+
+    el.btnCompleteThemes.addEventListener('click', () => {
+      setFlipped(false);
+      showScreen('home');
+    });
+
+    el.btnDirectionCycle.addEventListener('click', cycleDirection);
+    el.btnShuffle.addEventListener('click', handleShuffleActiveQueue);
+
+    el.flashcard.addEventListener('click', handleFlip);
+    el.flashcard.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleFlip();
+      }
+    });
+
+    el.btnRagu.addEventListener('click', handleRagu);
+    el.btnHafal.addEventListener('click', handleHafal);
+    el.btnPrev.addEventListener('click', handlePrev);
+    el.btnNext.addEventListener('click', handleNext);
+
+    el.btnRestart.addEventListener('click', () => {
+      startSession(state.themeKey, { shuffle: true });
+    });
+
+    el.btnSwitchHyougen.addEventListener('click', () => {
+      startSession('hyougen');
+    });
+
+    el.btnSwitchKk.addEventListener('click', () => {
+      startSession('kata-kerja');
+    });
+
+    // Inisialisasi
+    updateThemeCounts();
+    syncDirectionUI();
+    showScreen('home');
+  </script>
+</body>
+</html>
